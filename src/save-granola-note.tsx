@@ -13,7 +13,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { useEffect, useMemo, useState } from "react";
-import { convertGranolaNote, safeFileName } from "./convert";
+import { convertNote, formatDate, safeFileName } from "./convert";
 
 interface Prefs {
   meetingsRoot: string;
@@ -56,6 +56,7 @@ export default function Command() {
   const [notes, setNotes] = useState("");
   const [folder, setFolder] = useState<string>(ROOT);
   const [newFolder, setNewFolder] = useState("");
+  const [date, setDate] = useState<Date | null>(() => new Date());
   const folders = useMemo(() => listFolders(root), [root]);
   const rootExists = useMemo(() => fs.existsSync(root), [root]);
 
@@ -63,7 +64,13 @@ export default function Command() {
     Clipboard.readText().then((t) => t && setNotes((cur) => cur || t));
   }, []);
 
-  const preview = useMemo(() => (notes.trim() ? convertGranolaNote(notes) : null), [notes]);
+  const preview = useMemo(() => (notes.trim() ? convertNote(notes) : null), [notes]);
+  const fileName = preview ? `${formatDate(date ?? new Date())} ${preview.name}` : null;
+
+  const detectedTime = preview?.date?.getTime();
+  useEffect(() => {
+    if (detectedTime !== undefined) setDate(new Date(detectedTime));
+  }, [detectedTime]);
 
   function targetDir(): string {
     if (folder === DOWNLOADS) return path.join(os.homedir(), "Downloads");
@@ -76,14 +83,14 @@ export default function Command() {
   }
 
   async function save() {
-    if (!preview) {
-      await showToast({ style: Toast.Style.Failure, title: "Paste your Granola notes first" });
+    if (!preview || !fileName) {
+      await showToast({ style: Toast.Style.Failure, title: "Paste your notes first" });
       return;
     }
     try {
       const dir = targetDir();
       fs.mkdirSync(dir, { recursive: true });
-      const out = uniquePath(dir, preview.fileName);
+      const out = uniquePath(dir, fileName);
       fs.writeFileSync(out, preview.body, "utf8");
       await showToast({ style: Toast.Style.Success, title: "Saved", message: path.relative(os.homedir(), out) });
       await popToRoot();
@@ -107,17 +114,25 @@ export default function Command() {
     >
       <Form.TextArea
         id="notes"
-        title="Granola Notes"
-        placeholder="Paste the enhanced notes here"
+        title="Meeting Notes"
+        placeholder="Paste Granola or Wispr Flow notes here"
+        info={preview ? `Detected: ${preview.source === "wispr" ? "Wispr Flow" : "Granola"}` : undefined}
         value={notes}
         onChange={setNotes}
+      />
+      <Form.DatePicker
+        id="date"
+        title="Meeting Date"
+        type={Form.DatePicker.Type.Date}
+        value={date}
+        onChange={setDate}
       />
       <Form.Dropdown
         id="folder"
         title="Save To"
         value={folder}
         onChange={setFolder}
-        info={preview ? `${where.replace(/\/$/, "")}/${preview.fileName}.md` : undefined}
+        info={fileName ? `${where.replace(/\/$/, "")}/${fileName}.md` : undefined}
         error={rootExists ? undefined : `Folder not found: ${root}`}
       >
         {rootExists && <Form.Dropdown.Item value={ROOT} title={rootLabel} icon={Icon.Folder} />}

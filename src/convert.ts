@@ -14,21 +14,50 @@ const LINKABLE = new RegExp(
   "gi",
 );
 
+// Wispr Flow sections that are left out of the saved note
+const WISPR_CUT = /^##\s+(chat|transcript)\s*$/i;
+const WISPR_MARKERS = [
+  /^##\s+(meeting info|chat|transcript)\s*$/im,
+  /^###\s+flow summary\s*$/im,
+  /^\[\d{1,2}:\d{2}(?::\d{2})?\]\s+[^:\n]+:/m,
+];
+
+export type NoteSource = "granola" | "wispr";
+
 export interface ConvertedNote {
-  fileName: string;
+  source: NoteSource;
+  name: string;
+  date: Date | null;
   body: string;
 }
 
-function formatDate(d: Date): string {
+export function detectSource(raw: string): NoteSource {
+  return WISPR_MARKERS.some((re) => re.test(raw)) ? "wispr" : "granola";
+}
+
+export function formatDate(d: Date): string {
   return `${d.getMonth() + 1}.${d.getDate()}.${String(d.getFullYear()).slice(2)}`;
 }
 
-function parseDateLine(line: string): string | null {
+function parseDateLine(line: string): Date | null {
   const m = line.match(DATE_LINE);
   if (!m) return null;
   const month = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
   if (month < 0) return null;
-  return `${month + 1}.${parseInt(m[1], 10)}.${m[3].slice(-2)}`;
+  const year = m[3].length === 2 ? 2000 + parseInt(m[3], 10) : parseInt(m[3], 10);
+  return new Date(year, month, parseInt(m[1], 10));
+}
+
+function cutWisprSections(lines: string[]): string[] {
+  const out: string[] = [];
+  let cutting = false;
+  let inFence = false;
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    else if (!inFence && /^#{1,2}\s/.test(line)) cutting = WISPR_CUT.test(line.trim());
+    if (!cutting) out.push(line);
+  }
+  return out;
 }
 
 // Obsidian rejects [ ] # ^ | \ / : in file names; * " < > ? break on Windows/sync
@@ -65,20 +94,22 @@ function indentUnit(lines: string[]): number {
   return min === Infinity ? 4 : min;
 }
 
-export function convertGranolaNote(raw: string, now = new Date()): ConvertedNote {
-  const lines = raw
+export function convertNote(raw: string): ConvertedNote {
+  const source = detectSource(raw);
+  let lines = raw
     .replace(/\r\n?/g, "\n")
     .replace(/\u00a0/g, " ")
     .split("\n");
+  if (source === "wispr") lines = cutWisprSections(lines);
 
   const titleIdx = lines.findIndex((l) => /^#\s+\S/.test(l));
   const title = titleIdx >= 0 ? lines[titleIdx].replace(/^#\s+/, "").trim() : "";
 
   let dateIdx = -1;
-  let dateStr: string | null = null;
+  let date: Date | null = null;
   for (let i = Math.max(titleIdx, 0); i < Math.min(lines.length, Math.max(titleIdx, 0) + 5); i++) {
-    dateStr = parseDateLine(lines[i]);
-    if (dateStr) {
+    date = parseDateLine(lines[i]);
+    if (date) {
       dateIdx = i;
       break;
     }
@@ -122,6 +153,5 @@ export function convertGranolaNote(raw: string, now = new Date()): ConvertedNote
       .replace(/\n{3,}/g, "\n\n")
       .trim() + "\n";
 
-  const name = safeFileName(title);
-  return { fileName: `${dateStr ?? formatDate(now)} ${name}`, body };
+  return { source, name: safeFileName(title), date, body };
 }

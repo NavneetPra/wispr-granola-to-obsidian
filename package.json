@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "granola-to-obsidian",
-  "title": "Granola to Obsidian",
-  "description": "Paste Granola enhanced notes and save them as an Obsidian-ready markdown file in a folder you pick.",
+  "title": "Wispr/Granola to Obsidian",
+  "description": "Paste Granola or Wispr Flow notes and save them as an Obsidian-ready markdown file in a folder you pick.",
   "icon": "icon.png",
   "author": "navneet_prakash",
   "platforms": [
@@ -15,12 +15,13 @@
   "commands": [
     {
       "name": "save-granola-note",
-      "title": "Save Granola Note",
-      "subtitle": "Granola to Obsidian",
-      "description": "Convert pasted Granola enhanced notes to markdown and save into your Obsidian Meetings folder.",
+      "title": "Save Meeting Note",
+      "subtitle": "Wispr/Granola to Obsidian",
+      "description": "Convert pasted Granola or Wispr Flow notes to markdown and save into your Obsidian Meetings folder.",
       "mode": "view",
       "keywords": [
         "granola",
+        "wispr",
         "obsidian",
         "meeting",
         "notes"
