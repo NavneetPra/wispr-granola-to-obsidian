@@ -1,7 +1,7 @@
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-// Granola puts the meeting date on its own line, e.g. "Mon, 02 Nov 26"
-const DATE_LINE = /^\s*(?:[A-Za-z]{3,9},?\s+)?(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{2}|\d{4})\s*$/;
+// Granola puts the meeting date on its own line, e.g. "Mon, 02 Nov 26" or "Fri, 04 Dec 26 · faiz@example.com"
+const DATE_LINE = /^\s*(?:[A-Za-z]{3,9},?\s+)?(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{2}|\d{4})\s*(?:[·•|–—].*)?$/;
 
 const TLDS = "com|org|net|edu|gov|mil|io|ai|co|app|dev|us|uk|ca|me|info";
 // Order matters: existing links / inline code are matched first so they are left untouched

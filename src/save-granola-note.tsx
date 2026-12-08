@@ -5,8 +5,9 @@ import {
   Form,
   Icon,
   Toast,
+  PopToRootType,
   getPreferenceValues,
-  popToRoot,
+  showHUD,
   showToast,
 } from "@raycast/api";
 import fs from "fs";
@@ -56,21 +57,19 @@ export default function Command() {
   const [notes, setNotes] = useState("");
   const [folder, setFolder] = useState<string>(ROOT);
   const [newFolder, setNewFolder] = useState("");
-  const [date, setDate] = useState<Date | null>(() => new Date());
+  // A manual pick only applies to the notes it was made for; new notes fall back to their own date
+  const [pick, setPick] = useState<{ notes: string; date: Date | null } | null>(null);
   const folders = useMemo(() => listFolders(root), [root]);
   const rootExists = useMemo(() => fs.existsSync(root), [root]);
+  const today = useMemo(() => new Date(), []);
 
   useEffect(() => {
     Clipboard.readText().then((t) => t && setNotes((cur) => cur || t));
   }, []);
 
   const preview = useMemo(() => (notes.trim() ? convertNote(notes) : null), [notes]);
-  const fileName = preview ? `${formatDate(date ?? new Date())} ${preview.name}` : null;
-
-  const detectedTime = preview?.date?.getTime();
-  useEffect(() => {
-    if (detectedTime !== undefined) setDate(new Date(detectedTime));
-  }, [detectedTime]);
+  const date = pick && pick.notes === notes ? pick.date : (preview?.date ?? today);
+  const fileName = preview ? `${formatDate(date ?? today)} ${preview.name}` : null;
 
   function targetDir(): string {
     if (folder === DOWNLOADS) return path.join(os.homedir(), "Downloads");
@@ -92,8 +91,10 @@ export default function Command() {
       fs.mkdirSync(dir, { recursive: true });
       const out = uniquePath(dir, fileName);
       fs.writeFileSync(out, preview.body, "utf8");
-      await showToast({ style: Toast.Style.Success, title: "Saved", message: path.relative(os.homedir(), out) });
-      await popToRoot();
+      await showHUD(`Saved ${path.basename(out)}`, {
+        clearRootSearch: true,
+        popToRootType: PopToRootType.Immediate,
+      });
     } catch (e) {
       await showToast({ style: Toast.Style.Failure, title: "Couldn't save note", message: String(e) });
     }
@@ -125,7 +126,8 @@ export default function Command() {
         title="Meeting Date"
         type={Form.DatePicker.Type.Date}
         value={date}
-        onChange={setDate}
+        onChange={(d) => setPick({ notes, date: d })}
+        info={preview?.date ? "Filled in from the note" : "Defaults to today"}
       />
       <Form.Dropdown
         id="folder"
